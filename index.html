@@ -1,309 +1,821 @@
-<!doctype html>
-<html lang="pt-BR">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0d0f12">
-<link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon-512.png">
-<title>Painel</title>
-<style>
-  :root{--bg:#0d0f12;--card:#141a22;--bd:#252e3a;--tx:#dbe3ec;--mu:#6d7a8b;--ac:#3d9bff}
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  body{margin:0 auto;max-width:720px;background:var(--bg);color:var(--tx);font:14px/1.5 ui-monospace,Menlo,monospace;padding:14px 14px 90px}
-  h1{font-size:11px;letter-spacing:.24em;color:var(--mu);margin:0 0 12px}
-  #st{font-size:9px;padding:3px 7px;border-radius:20px;border:1px solid var(--bd);color:var(--mu);float:right;margin-top:-4px}
-  #st.on{color:#7fe0a0;border-color:#1e4a32}
-  .box{display:flex;gap:7px;margin-bottom:9px}
-  input{flex:1;background:#0a0d11;border:1px solid var(--bd);color:#fff;padding:13px;border-radius:9px;font:inherit;outline:none;min-width:0}
-  input:focus{border-color:var(--ac)}
-  .box button{width:48px;background:var(--ac);border:0;border-radius:9px;color:#fff;font-size:16px;cursor:pointer}
-  .chips{display:flex;gap:5px;overflow-x:auto;padding-bottom:9px;scrollbar-width:none}
-  .chips::-webkit-scrollbar{display:none}
-  .chips button{white-space:nowrap;background:var(--card);border:1px solid var(--bd);color:#93a2b5;padding:6px 11px;border-radius:18px;font:inherit;font-size:11px;cursor:pointer}
-  .chips button.on{background:#122440;border-color:var(--ac);color:#cfe3ff}
-  .card{background:var(--card);border:1px solid var(--bd);border-radius:11px;padding:12px;margin-bottom:8px}
-  .kv{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid #1b222c;font-size:12px}
-  .kv:last-child{border:0}
-  .kv b{color:var(--mu);font-weight:400;flex-shrink:0}
-  .kv span{text-align:right;word-break:break-all}
-  .kv i{color:var(--ac);font-style:normal;cursor:pointer;margin-left:6px;opacity:.45}
-  .ttl{font-size:9px;letter-spacing:.2em;color:var(--mu);margin:14px 0 6px;text-transform:uppercase}
-  .vazio{color:var(--mu);font-size:11px}
-  .erro{background:#2a1618;border:1px solid #5c2a2f;color:#ffb0b0;font-size:11px;padding:11px;border-radius:9px;word-break:break-word}
-  .erro small{display:block;color:#c98f8f;margin-top:6px;font-size:10px}
-  .hist{font-size:11px;color:#93a2b5;padding:6px 0;border-bottom:1px solid #1b222c;cursor:pointer}
-  #fipe{display:none;margin-bottom:10px}
-  #fipe select{width:100%;background:#0a0d11;border:1px solid var(--bd);color:#fff;padding:12px;border-radius:9px;font:inherit;margin-bottom:7px;outline:none}
-  #fipe select:disabled{opacity:.4}
-  #fipe button{width:100%;padding:12px;background:var(--ac);border:0;border-radius:9px;color:#fff;font:inherit;font-weight:700;cursor:pointer}
-  #fipe button:disabled{opacity:.4}
-</style>
+// Ctrl+A e Delete antes de colar.
 
-<h1>PAINEL <span id="st">?</span></h1>
-
-<div class="box" id="boxValor">
-  <input id="v" placeholder="valor" autocomplete="off" spellcheck="false" enterkeyhint="search">
-  <button onclick="ir()">&#8594;</button>
-</div>
-
-<div id="fipe">
-  <select id="fMarca"><option value="">marca</option></select>
-  <select id="fModelo" disabled><option value="">modelo</option></select>
-  <select id="fAno" disabled><option value="">ano</option></select>
-  <button onclick="verPreco()" id="fBtn" disabled>Ver preco</button>
-</div>
-
-<div class="chips" id="chips"></div>
-<div id="saida"><p class="vazio">escolha um comando</p></div>
-<div class="ttl">histórico</div>
-<div id="hist"></div>
-
-<script>
-var CMDS = [
-  ["cnpj","CNPJ"],["cep","CEP"],["ddd","DDD"],["isbn","ISBN"],["ncm","NCM"],
-  ["ibge","IBGE"],["feriados","Feriados"],["fipe","FIPE"],["bancos","Bancos"],["taxas","Taxas"]
-];
-var SEM = ["bancos","taxas"];
-var R = {
-  razao_social:"Razao social", nome_fantasia:"Fantasia", cnae_fiscal_descricao:"CNAE",
-  descricao_situacao_cadastral:"Situacao", data_inicio_atividade:"Abertura",
-  capital_social:"Capital", logradouro:"Logradouro", numero:"Numero", bairro:"Bairro",
-  municipio:"Cidade", uf:"UF", cep:"CEP", ddd:"DDD", state:"Estado", city:"Cidade",
-  service:"Servico", localidade:"Cidade", complemento:"Complemento", nome:"Nome",
-  qsa:"Socios", porte:"Porte", natureza_juridica:"Natureza", Valor:"Preco",
-  Marca:"Marca", Modelo:"Modelo", AnoModelo:"Ano", Combustivel:"Combustivel",
-  CodigoFipe:"Codigo FIPE", MesReferencia:"Referencia", codigo:"Codigo"
+const PROVEDORES = {
+  cpfhub:  { nome: 'CPFHub', site: 'https://www.cpfhub.io', nota: 'nome, genero e nascimento - 50 consultas gratis por mes' },
+  cpfcnpj: { nome: 'CPF.CNPJ', site: 'https://api.cpfcnpj.com.br/doc', nota: 'dados cadastrais completos, endereco e parentes' },
+  bigdata: { nome: 'BigDataCorp', site: 'https://bigdatacorp.com.br', nota: 'enderecos, telefones, emails, parentes, empresas' },
+  portal:  { nome: 'Portal da Transparencia', site: 'https://portaldatransparencia.gov.br/api-de-dados', nota: 'chave gratuita: servidores, beneficios, sancoes' },
+  wdapi:   { nome: 'WDAPI', site: 'https://wdapi2.com.br', nota: 'consulta de placa: veiculo, chassi, situacao' }
 };
 
-var API = (localStorage.getItem("api") || "").replace(/\/+$/, "");
-var tipo = "cnpj";
-var el = function(i){ return document.getElementById(i); };
+const FONTES = {
+  cnpj: [
+    v => 'https://brasilapi.com.br/api/cnpj/v1/' + v,
+    v => 'https://api.opencnpj.org/' + v + '?datasets=receita,ceis,cnep',
+    v => 'https://publica.cnpj.ws/cnpj/' + v
+  ],
+  cep: [
+    v => 'https://brasilapi.com.br/api/cep/v2/' + v,
+    v => 'https://viacep.com.br/ws/' + v + '/json/',
+    v => 'https://opencep.com/v1/' + v
+  ],
+  ddd: [v => 'https://brasilapi.com.br/api/ddd/v1/' + v],
+  isbn: [v => 'https://brasilapi.com.br/api/isbn/v1/' + v],
+  ncm: [v => 'https://brasilapi.com.br/api/ncm/v1?search=' + encodeURIComponent(v)],
+  ibge: [v => 'https://brasilapi.com.br/api/ibge/municipios/v1/' + v],
+  feriados: [v => 'https://brasilapi.com.br/api/feriados/v1/' + v],
+  bancos: [() => 'https://brasilapi.com.br/api/banks/v1'],
+  taxas: [() => 'https://brasilapi.com.br/api/taxas/v1'],
+  fipe_marcas: [
+    () => 'https://parallelum.com.br/fipe/api/v1/carros/marcas',
+    () => 'https://brasilapi.com.br/api/fipe/marcas/v1/carros'
+  ],
+  fipe_modelos: [v => 'https://parallelum.com.br/fipe/api/v1/carros/marcas/' + v + '/modelos'],
+  fipe_anos: [v => {
+    const p = v.split('/');
+    return 'https://parallelum.com.br/fipe/api/v1/carros/marcas/' + p[0] + '/modelos/' + p[1] + '/anos';
+  }],
+  fipe_preco: [
+    v => {
+      const p = v.split('/');
+      return 'https://parallelum.com.br/fipe/api/v1/carros/marcas/' + p[0] + '/modelos/' + p[1] + '/anos/' + p[2];
+    },
+    async v => {
+      const p = v.split('/');
+      const lista = await leJson('https://brasilapi.com.br/api/fipe/veiculos/v1/carros/' + p[0] + '/' + p[1]);
+      const ano = String(p[2]).split('-')[0];
+      const alvo = (Array.isArray(lista) ? lista : []).find(x => String(x.anoModelo) === ano && x.codigoFipe);
+      if (!alvo) throw new Error('sem codigo fipe na fonte reserva');
+      return 'https://brasilapi.com.br/api/fipe/preco/v1/' + alvo.codigoFipe;
+    }
+  ]
+};
 
-function setStatus(t, ok){
-  el("st").textContent = t;
-  el("st").className = ok ? "on" : "";
-}
+const semValor = ['bancos', 'taxas', 'fipe_marcas'];
+const soDigitos = ['cnpj', 'cep', 'ddd', 'feriados'];
+const cache = new Map();
+const falhas = new Map();
 
-async function testar(){
-  if (!API) return setStatus("sem url", false);
-  try {
-    var r = await fetch(API + "/saude");
-    setStatus(r.ok ? "online" : "erro " + r.status, r.ok);
-  } catch (e) {
-    setStatus("offline", false);
-  }
-}
+const REGIOES = {
+  0: ['SP'], 1: ['DF','GO','MT','MS','TO','PA','AM','RR','AP','AC','RO'],
+  2: ['PE','AL','PB','RN','CE','PI','MA','BA','SE'], 3: ['SP'], 4: ['RJ','ES'],
+  5: ['MG'], 6: ['PR','SC'], 7: ['RS'], 8: ['SP'], 9: ['MG']
+};
+const GRATIS = new Set(['gmail.com','googlemail.com','hotmail.com','outlook.com','live.com','yahoo.com','yahoo.com.br','bol.com.br','uol.com.br','terra.com.br','icloud.com','me.com','proton.me','protonmail.com','zoho.com']);
+const DESCARTE_URL = 'https://raw.githubusercontent.com/disposable-email-domains/disposable-email-domains/main/disposable_email_blocklist.conf';
+const DJEN = 'https://comunicaapi.pje.jus.br/api/v1/comunicacao';
+const BIGDATA = 'https://plataforma.bigdatacorp.com.br';
+const PORTAL = 'https://api.portaldatransparencia.gov.br/api-de-dados';
+let descarteCache = { quando: 0, set: new Set() };
 
-function salvar(){
-  var b = prompt("URL do Worker:", API);
-  if (!b) return;
-  API = b.trim().replace(/\/+$/, "").replace(/^http:/, "https:");
-  localStorage.setItem("api", API);
-  testar();
-}
+const CORS = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-methods': 'GET, OPTIONS',
+  'access-control-allow-headers': 'content-type, x-chave-cpfhub, x-chave-cpfcnpj, x-chave-bigdata, x-chave-portal, x-chave-wdapi',
+  'access-control-max-age': '86400'
+};
 
-CMDS.forEach(function(c){
-  var b = document.createElement("button");
-  b.textContent = c[1];
-  b.onclick = function(){
-    tipo = c[0];
-    var todos = document.querySelectorAll(".chips button");
-    for (var k = 0; k < todos.length; k++) todos[k].classList.remove("on");
-    b.classList.add("on");
-    var ehFipe = c[0] === "fipe";
-    el("fipe").style.display = ehFipe ? "block" : "none";
-    el("boxValor").style.display = ehFipe ? "none" : "flex";
-    el("v").placeholder = SEM.indexOf(c[0]) >= 0 ? "nao precisa de valor" : "valor";
-    if (ehFipe) carregarMarcas(); else el("v").focus();
-  };
-  if (c[0] === tipo) b.classList.add("on");
-  el("chips").appendChild(b);
-});
-
-function linha(k, v){
-  var d = document.createElement("div");
-  d.className = "kv";
-  var b = document.createElement("b");
-  b.textContent = R[k] || k;
-  var s = document.createElement("span");
-  s.textContent = Array.isArray(v)
-    ? v.map(function(x){ return x.nome_socio || x; }).join(", ")
-    : String(v);
-  var i = document.createElement("i");
-  i.textContent = "\u29C9";
-  i.onclick = function(){
-    navigator.clipboard.writeText(s.textContent);
-    i.textContent = "\u2713";
-    setTimeout(function(){ i.textContent = "\u29C9"; }, 800);
-  };
-  s.appendChild(i);
-  d.appendChild(b);
-  d.appendChild(s);
-  return d;
-}
-
-function historico(v){
-  var h = JSON.parse(localStorage.getItem("h") || "[]");
-  h.unshift({ t: tipo, v: v });
-  localStorage.setItem("h", JSON.stringify(h.slice(0, 8)));
-  desenharHist();
-}
-
-function desenharHist(){
-  var h = JSON.parse(localStorage.getItem("h") || "[]");
-  el("hist").innerHTML = h.length ? "" : '<p class="vazio">vazio</p>';
-  h.forEach(function(x){
-    var d = document.createElement("div");
-    d.className = "hist";
-    d.textContent = x.t + " \u00B7 " + x.v;
-    d.onclick = function(){
-      tipo = x.t;
-      el("v").value = x.v;
-      el("fipe").style.display = "none";
-      el("boxValor").style.display = "flex";
-      ir();
-    };
-    el("hist").appendChild(d);
+const json = (corpo, status = 200) =>
+  new Response(JSON.stringify(corpo), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', ...CORS }
   });
+
+const soNumeros = v => v.replace(/\D/g, '');
+const chave = (req, id) => (req.headers.get('x-chave-' + id) || '').trim();
+
+function validaDoc(c, tam, p1, p2) {
+  if (c.length !== tam || /^(\d)\1+$/.test(c)) return false;
+  const calc = (base, pesos) => {
+    let s = 0;
+    for (let i = 0; i < base.length; i++) s += Number(base[i]) * pesos[i];
+    const r = s % 11;
+    return r < 2 ? 0 : 11 - r;
+  };
+  const d = c.split('');
+  if (calc(d.slice(0, tam - 2), p1) !== Number(d[tam - 2])) return false;
+  return calc(d.slice(0, tam - 1), p2) === Number(d[tam - 1]);
 }
 
-function erro(onde, titulo, detalhe){
-  onde.innerHTML = '<div class="erro">' + titulo + (detalhe ? "<small>" + detalhe + "</small>" : "") + "</div>";
+const validaCnpj = c => validaDoc(c, 14, [5,4,3,2,9,8,7,6,5,4,3,2], [6,5,4,3,2,9,8,7,6,5,4,3,2]);
+const validaCpf = c => validaDoc(c, 11, [10,9,8,7,6,5,4,3,2], [11,10,9,8,7,6,5,4,3,2]);
+
+const amiga = s =>
+  s === 429 ? 'a fonte limitou as consultas, espere 1 minuto'
+  : s === 404 ? 'nao encontrado nessa fonte'
+  : s === 401 || s === 403 ? 'chave invalida ou sem permissao'
+  : s >= 500 ? 'fonte fora do ar'
+  : 'fonte recusou (' + s + ')';
+
+async function leJson(url) {
+  const r = await fetch(url, { headers: { 'user-agent': 'painel/6' }, signal: AbortSignal.timeout(10000) });
+  if (!r.ok) throw new Error('fonte recusou (' + r.status + ')');
+  return r.json();
 }
 
-async function ir(){
-  var v = el("v").value.trim();
-  var out = el("saida");
-
-  if (!API){ erro(out, "Sem URL configurada.", "Toque no ? no topo e cole a URL do seu Worker."); return; }
-  if (SEM.indexOf(tipo) < 0 && !v){ erro(out, "Digite um valor."); return; }
-
-  historico(v);
-  out.innerHTML = '<p class="vazio">consultando...</p>';
-
+async function tenta(url, opcoes) {
   try {
-    var r = await fetch(API + "/" + tipo + "/" + encodeURIComponent(v));
-    var j = await r.json();
+    return await fetch(url, {
+      headers: { 'user-agent': 'painel/6', accept: 'application/json' },
+      signal: AbortSignal.timeout(15000),
+      ...opcoes
+    });
+  } catch { return null; }
+}
 
-    if (!j.ok){
-      erro(out, j.erro || ("erro " + r.status), (j.tentativas || []).join(" \u2022 "));
-      return;
+function deCastigo(host) {
+  const f = falhas.get(host);
+  return f && f.n >= 3 && Date.now() < f.ate;
+}
+function castigar(host) {
+  const f = falhas.get(host) || { n: 0, ate: 0 };
+  f.n++;
+  f.ate = Date.now() + 60000;
+  falhas.set(host, f);
+}
+function perdoar(host) { falhas.delete(host); }
+
+async function buscar(tipo, valor) {
+  const lista = FONTES[tipo];
+  if (!lista) return { erro: 'comando "' + tipo + '" nao existe' };
+
+  const k = tipo + ':' + valor;
+  if (cache.has(k)) return { ok: true, dados: cache.get(k), fonte: 'cache', cache: true };
+
+  const tentativas = [];
+
+  for (const montar of lista) {
+    let url, host;
+    try {
+      url = await montar(valor);
+      host = new URL(url).host;
+    } catch (e) {
+      tentativas.push('fonte reserva: ' + (e.message || 'url invalida'));
+      continue;
     }
 
-    var c = document.createElement("div");
-    c.className = "card";
-    Object.keys(j.dados).forEach(function(k){
-      var val = j.dados[k];
-      if (val === null || val === "" || (typeof val === "object" && !Array.isArray(val))) return;
-      c.appendChild(linha(k, val));
-    });
-    out.innerHTML = "";
-    out.appendChild(c);
-    if (j.cache) out.insertAdjacentHTML("beforeend", '<p class="vazio">veio do cache</p>');
-  } catch (e) {
-    erro(out, "Falhou: " + e.message, "Confira a URL do Worker e se ele esta publicado.");
+    if (deCastigo(host)) { tentativas.push(host + ': de castigo'); continue; }
+
+    try {
+      const r = await fetch(url, { headers: { 'user-agent': 'painel/6' }, signal: AbortSignal.timeout(10000) });
+
+      if (!r.ok) {
+        if (r.status >= 500 || r.status === 429) castigar(host);
+        tentativas.push(host + ': ' + amiga(r.status));
+        continue;
+      }
+
+      const texto = await r.text();
+      let dados;
+      try { dados = JSON.parse(texto); }
+      catch { tentativas.push(host + ': resposta invalida'); continue; }
+
+      if (!dados || dados.erro || dados.error || dados.message === 'not found') { tentativas.push(host + ': vazio'); continue; }
+
+      perdoar(host);
+      cache.set(k, dados);
+      if (cache.size > 400) cache.delete(cache.keys().next().value);
+      return { ok: true, dados, fonte: host, tentativas };
+    } catch (e) {
+      castigar(host);
+      tentativas.push(host + ': ' + (e.name === 'TimeoutError' ? 'demorou demais' : 'sem conexao'));
+    }
   }
+
+  return { erro: 'todas as fontes falharam', tentativas };
 }
 
-function encher(sel, itens, rotulo){
-  sel.innerHTML = '<option value="">' + rotulo + '</option>';
-  (itens || []).forEach(function(x){
-    var o = document.createElement("option");
-    o.value = x.codigo;
-    o.textContent = x.nome;
-    sel.appendChild(o);
+async function fipe(partes) {
+  const [a, b, c] = partes;
+  if (!a) return buscar('fipe_marcas', '');
+  if (a && !b) return buscar('fipe_modelos', a);
+  if (b && !c) return buscar('fipe_anos', a + '/' + b);
+  return buscar('fipe_preco', a + '/' + b + '/' + c);
+}
+
+const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+const sha256 = async s => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
+
+async function dns(nome, tipo) {
+  const r = await tenta('https://dns.google/resolve?name=' + encodeURIComponent(nome) + '&type=' + tipo);
+  if (!r || !r.ok) return [];
+  const d = await r.json().catch(() => null);
+  return d && Array.isArray(d.Answer) ? d.Answer.map(a => String(a.data)) : [];
+}
+
+async function listaDescarte() {
+  if (Date.now() - descarteCache.quando < 43200000 && descarteCache.set.size) return descarteCache.set;
+  const r = await tenta(DESCARTE_URL);
+  if (r && r.ok) {
+    const txt = await r.text();
+    descarteCache = { quando: Date.now(), set: new Set(txt.split('\n').map(l => l.trim().toLowerCase()).filter(Boolean)) };
+  }
+  return descarteCache.set;
+}
+
+const semChave = id => ({ ok: false, precisa_chave: id, provedor: PROVEDORES[id] });
+
+async function bigdataPessoa(cpf, token) {
+  const r = await tenta(BIGDATA + '/pessoas', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', accesstoken: token },
+    body: JSON.stringify({ q: 'doc{' + cpf + '}', datasets: 'basic_data,addresses,phones,emails,relatives', limit: 1 })
   });
-  sel.disabled = false;
+  if (!r) return { erro: 'sem conexao' };
+  if (!r.ok) return { erro: amiga(r.status) };
+  const d = await r.json().catch(() => null);
+  const item = d && d.Result && d.Result[0];
+  return item ? { ok: true, dados: item } : { erro: 'nao encontrado' };
 }
 
-async function carregarMarcas(){
-  el("fMarca").innerHTML = '<option value="">carregando...</option>';
-  el("fModelo").innerHTML = '<option value="">modelo</option>';
-  el("fModelo").disabled = true;
-  el("fAno").innerHTML = '<option value="">ano</option>';
-  el("fAno").disabled = true;
-  el("fBtn").disabled = true;
-  try {
-    var r = await fetch(API + "/fipe");
-    var j = await r.json();
-    if (!j.ok){ el("fMarca").innerHTML = '<option value="">falhou, tente de novo</option>'; return; }
-    encher(el("fMarca"), j.dados, "marca");
-  } catch (e) {
-    el("fMarca").innerHTML = '<option value="">sem conexao</option>';
-  }
+async function cpfhub(cpf, token) {
+  const r = await tenta('https://api.cpfhub.io/cpf/' + cpf, { headers: { 'x-api-key': token } });
+  if (!r) return { erro: 'sem conexao' };
+  if (!r.ok) return { erro: amiga(r.status) };
+  return { ok: true, dados: await r.json().catch(() => null) };
 }
 
-el("fMarca").onchange = async function(){
-  var m = this.value;
-  el("fModelo").innerHTML = '<option value="">modelo</option>';
-  el("fModelo").disabled = true;
-  el("fAno").innerHTML = '<option value="">ano</option>';
-  el("fAno").disabled = true;
-  el("fBtn").disabled = true;
-  if (!m) return;
-  el("fModelo").innerHTML = '<option value="">carregando...</option>';
-  try {
-    var r = await fetch(API + "/fipe/" + m);
-    var j = await r.json();
-    if (j.ok) encher(el("fModelo"), j.dados.modelos, "modelo");
-    else el("fModelo").innerHTML = '<option value="">falhou</option>';
-  } catch (e) {
-    el("fModelo").innerHTML = '<option value="">sem conexao</option>';
+async function cpfcnpj(cpf, token) {
+  const r = await tenta('https://api.cpfcnpj.com.br/' + token + '/' + cpf);
+  if (!r) return { erro: 'sem conexao' };
+  if (!r.ok) return { erro: amiga(r.status) };
+  return { ok: true, dados: await r.json().catch(() => null) };
+}
+
+async function portal(caminho, token, query) {
+  const r = await tenta(PORTAL + caminho + '?' + query + '&pagina=1', { headers: { 'chave-api-dados': token } });
+  if (!r) return { erro: 'sem conexao' };
+  if (!r.ok) return { erro: amiga(r.status) };
+  const d = await r.json().catch(() => null);
+  return Array.isArray(d) ? { ok: true, dados: d.slice(0, 30) } : { ok: true, dados: d };
+}
+
+async function analisaCpf(cpf, req) {
+  const dados = {
+    cpf,
+    formatado: cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4'),
+    valido: validaCpf(cpf),
+    emissor: 'Receita Federal',
+    regiao_fiscal: cpf[8],
+    ufs_provaveis: REGIOES[cpf[8]] || [],
+    fontes: {}
+  };
+
+  if (!dados.valido) return { ok: false, dados };
+
+  const tarefas = [];
+  const kBig = chave(req, 'bigdata');
+  const kHub = chave(req, 'cpfhub');
+  const kCnpj = chave(req, 'cpfcnpj');
+
+  if (kBig) tarefas.push(bigdataPessoa(cpf, kBig).then(r => { dados.fontes.bigdata = r; }));
+  if (kHub) tarefas.push(cpfhub(cpf, kHub).then(r => { dados.fontes.cpfhub = r; }));
+  if (kCnpj) tarefas.push(cpfcnpj(cpf, kCnpj).then(r => { dados.fontes.cpfcnpj = r; }));
+
+  if (!tarefas.length) {
+    dados.precisa_chave = ['bigdata', 'cpfhub', 'cpfcnpj'];
+    dados.provedores = dados.precisa_chave.map(id => PROVEDORES[id]);
   }
-};
 
-el("fModelo").onchange = async function(){
-  var m = el("fMarca").value;
-  var mo = this.value;
-  el("fAno").innerHTML = '<option value="">ano</option>';
-  el("fAno").disabled = true;
-  el("fBtn").disabled = true;
-  if (!mo) return;
-  el("fAno").innerHTML = '<option value="">carregando...</option>';
-  try {
-    var r = await fetch(API + "/fipe/" + m + "/" + mo);
-    var j = await r.json();
-    if (j.ok) encher(el("fAno"), j.dados, "ano");
-    else el("fAno").innerHTML = '<option value="">falhou</option>';
-  } catch (e) {
-    el("fAno").innerHTML = '<option value="">sem conexao</option>';
+  await Promise.all(tarefas);
+
+  const bd = dados.fontes.bigdata;
+  if (bd && bd.ok && bd.dados) {
+    const p = bd.dados;
+    const basico = p.BasicData || {};
+    dados.nome = basico.Name || null;
+    dados.nascimento = basico.BirthDate || null;
+    dados.genero = basico.Gender || null;
+    dados.situacao = basico.CPFStatus || null;
+    const mae = (p.Relatives || []).find(x => /MÃE|MAE/i.test(x.Relationship || ''));
+    dados.mae = mae ? mae.Name : null;
+    dados.enderecos = (p.Addresses || []).map(a => [a.Street, a.Number, a.District, a.City, a.State, a.ZipCode].filter(Boolean).join(', ')).slice(0, 10);
+    dados.telefones = (p.Phones || []).map(t => (t.DDD ? '(' + t.DDD + ') ' : '') + t.Number).slice(0, 15);
+    dados.emails = (p.Emails || []).map(e => e.Email).slice(0, 15);
+    dados.parentes = (p.Relatives || []).map(x => ({ nome: x.Name, relacao: x.Relationship })).slice(0, 20);
   }
-};
 
-el("fAno").onchange = function(){
-  el("fBtn").disabled = !this.value;
-};
+  const hub = dados.fontes.cpfhub;
+  if (hub && hub.ok && hub.dados) {
+    dados.nome = dados.nome || hub.dados.name || null;
+    dados.nascimento = dados.nascimento || hub.dados.birthdate || null;
+    dados.genero = dados.genero || hub.dados.gender || null;
+  }
 
-async function verPreco(){
-  var m = el("fMarca").value;
-  var mo = el("fModelo").value;
-  var a = el("fAno").value;
-  var out = el("saida");
-  if (!m || !mo || !a){ erro(out, "Escolha marca, modelo e ano."); return; }
-  out.innerHTML = '<p class="vazio">consultando...</p>';
-  try {
-    var r = await fetch(API + "/fipe/" + m + "/" + mo + "/" + a);
-    var j = await r.json();
-    if (!j.ok){ erro(out, j.erro || "falhou", (j.tentativas || []).join(" \u2022 ")); return; }
-    var c = document.createElement("div");
-    c.className = "card";
-    Object.keys(j.dados).forEach(function(k){
-      var val = j.dados[k];
-      if (val === null || val === "" || typeof val === "object") return;
-      c.appendChild(linha(k, val));
+  return { ok: true, dados };
+}
+
+async function analisaNome(nome, req) {
+  const limpo = nome.replace(/\s+/g, ' ').trim().toUpperCase();
+  const dados = { nome: limpo, parcial: true, processos: [], total_processos: 0, portal: null, empresas: [], nao_consultado: [] };
+
+  const r = await tenta(DJEN + '?nomeParte=' + encodeURIComponent(limpo) + '&pagina=1');
+  if (r && r.ok) {
+    const d = await r.json().catch(() => null);
+    const itens = (d && d.items) || [];
+    dados.total_processos = (d && d.count) || itens.length;
+    dados.processos = itens.slice(0, 20).map(i => ({
+      processo: i.numeroProcesso || null,
+      tribunal: i.siglaTribunal || null,
+      orgao: i.nomeOrgao || null,
+      data: i.dataDisponibilizacao || null,
+      trecho: i.texto ? String(i.texto).replace(/\s+/g, ' ').slice(0, 300) : null
+    }));
+  } else {
+    dados.nao_consultado.push('DJEN: ' + (r ? amiga(r.status) : 'sem conexao'));
+  }
+
+  const kPortal = chave(req, 'portal');
+  if (kPortal) dados.portal = await portal('/servidores', kPortal, 'nome=' + encodeURIComponent(limpo));
+  else dados.nao_consultado.push('portal da transparencia: sem chave');
+
+  const kBig = chave(req, 'bigdata');
+  if (kBig) {
+    const e = await tenta(BIGDATA + '/empresas', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accesstoken: kBig },
+      body: JSON.stringify({ q: 'nome(' + limpo + ')', limit: 10 })
     });
-    out.innerHTML = "";
-    out.appendChild(c);
-  } catch (e) {
-    erro(out, "Falhou: " + e.message);
+    if (e && e.ok) {
+      const d = await e.json().catch(() => null);
+      dados.empresas = ((d && d.Result) || []).map(x => ({
+        cnpj: (x.TaxId || '').replace(/\D/g, ''),
+        razao: x.Name || null,
+        situacao: x.CompanyStatus || null
+      }));
+    } else {
+      dados.nao_consultado.push('empresas por nome: ' + (e ? amiga(e.status) : 'sem conexao'));
+    }
+  } else {
+    dados.nao_consultado.push('empresas por nome: sem chave bigdata');
   }
+
+  return { ok: dados.processos.length > 0 || dados.empresas.length > 0, dados };
 }
 
-el("st").onclick = salvar;
-el("v").addEventListener("keydown", function(e){ if (e.key === "Enter") ir(); });
+async function analisaEmail(email) {
+  const partes = email.split('@');
+  const local = partes[0] || '';
+  const dominio = (partes[1] || '').toLowerCase();
+  const sintaxe = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email) && partes.length === 2;
+  const dados = { email, local, dominio, sintaxe, gratis: GRATIS.has(dominio), descartavel: false, mx: [], spf: false, dmarc: false, gravatar: false, perfil: null, github: [], avatar: null };
 
-testar();
-desenharHist();
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
-</script>
-</html>
+  if (!sintaxe) return { ok: false, dados };
+
+  dados.descartavel = (await listaDescarte()).has(dominio);
+
+  const [mxs, txt, dmarc] = await Promise.all([dns(dominio, 'MX'), dns(dominio, 'TXT'), dns('_dmarc.' + dominio, 'TXT')]);
+  dados.mx = mxs;
+  dados.spf = txt.some(t => t.includes('v=spf1'));
+  dados.dmarc = dmarc.some(t => t.includes('v=DMARC1'));
+
+  const hash = await sha256(email.toLowerCase().trim());
+  const g = await tenta('https://www.gravatar.com/avatar/' + hash + '?d=404', { method: 'HEAD' });
+  dados.gravatar = !!g && g.status === 200;
+
+  if (dados.gravatar) {
+    const p = await tenta('https://api.gravatar.com/v3/profiles/' + hash);
+    if (p && p.ok) {
+      const perfil = await p.json().catch(() => null);
+      if (perfil) dados.perfil = { nome: perfil.display_name || null, sobre: perfil.about_me || null, local: perfil.location || null };
+    }
+  }
+
+  const gh = await tenta('https://api.github.com/search/users?q=' + encodeURIComponent(email) + '+in:email');
+  if (gh && gh.ok) {
+    const d = await gh.json().catch(() => null);
+    dados.github = ((d && d.items) || []).slice(0, 5).map(u => ({ login: u.login, url: u.html_url }));
+  }
+
+  const un = await tenta('https://unavatar.io/email/' + encodeURIComponent(email) + '?json');
+  if (un && un.ok) {
+    const d = await un.json().catch(() => null);
+    if (d && d.status === 'success' && d.data) dados.avatar = d.data.url || null;
+  }
+
+  return { ok: true, dados };
+}
+
+async function analisaTelefone(numero) {
+  const ddd = numero.slice(0, 2);
+  const resto = numero.slice(2);
+  const celular = resto.length === 9 && resto[0] === '9';
+  const fixo = resto.length === 8 && /^[2-5]/.test(resto);
+  const dados = {
+    numero,
+    formatado: numero.length === 11 ? numero.replace(/(\d{2})(\d{5})(\d{4})/, '($1) $2-$3') : numero.replace(/(\d{2})(\d{4})(\d{4})/, '($1) $2-$3'),
+    ddd,
+    tipo: celular ? 'celular' : fixo ? 'fixo' : 'formato estranho',
+    valido: celular || fixo,
+    regiao: null,
+    cidades: [],
+    whatsapp: null,
+    avatar: null,
+    link: celular ? 'https://wa.me/55' + numero : null
+  };
+
+  const reg = await buscar('ddd', ddd);
+  if (reg.ok) {
+    dados.regiao = reg.dados.state || null;
+    dados.cidades = reg.dados.cities || [];
+  }
+
+  if (celular) {
+    const un = await tenta('https://unavatar.io/whatsapp/phone:55' + numero + '?json');
+    if (un) {
+      if (un.ok) {
+        const d = await un.json().catch(() => null);
+        if (d && d.status === 'success' && d.data) { dados.whatsapp = true; dados.avatar = d.data.url || null; }
+      } else if (un.status === 404) dados.whatsapp = false;
+    }
+  }
+
+  return { ok: dados.valido, dados };
+}
+
+async function analisaPlaca(placa, req) {
+  const token = chave(req, 'wdapi');
+  const limpa = placa.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (limpa.length !== 7) return { ok: false, dados: { erro: 'placa precisa ter 7 caracteres' } };
+  if (!token) return semChave('wdapi');
+
+  const r = await tenta('https://wdapi2.com.br/consulta/' + limpa + '/' + token);
+  if (!r) return { ok: false, dados: { erro: 'sem conexao com a fonte' } };
+  if (!r.ok) return { ok: false, dados: { erro: amiga(r.status) } };
+
+  return { ok: true, dados: await r.json().catch(() => null) };
+}
+
+async function analisaCep(cep) {
+  const r = await buscar('cep', cep);
+  if (!r.ok) return r;
+  const d = r.dados;
+  return {
+    ok: true,
+    dados: {
+      cep,
+      rua: d.street || null,
+      bairro: d.neighborhood || null,
+      cidade: d.city || null,
+      uf: d.state || null,
+      coordenadas: d.location && d.location.coordinates ? d.location.coordinates : null,
+      fonte: r.fonte
+    }
+  };
+}
+
+const TOOLS = [
+  { id: 'pessoa', grupo: 'Pessoas', titulo: 'Pessoa (nome ou CPF)', rota: '/pessoa/{v}', campo: 'nome completo ou CPF', nota: 'junta tudo que houver chave: cadastro, endereco, telefones, e-mails, parentes e processos' },
+  { id: 'cpf', grupo: 'Pessoas', titulo: 'CPF - validar e regiao', rota: '/cpf/{v}', campo: 'CPF', nota: 'valida digitos, UF provavel e consulta os provedores com chave' },
+  { id: 'nome', grupo: 'Pessoas', titulo: 'Processos por nome', rota: '/nome/{v}', campo: 'nome completo', nota: 'DJEN/CNJ' },
+  { id: 'servidor', grupo: 'Pessoas', titulo: 'Servidor publico', rota: '/servidor/{v}', campo: 'nome completo', chave: 'portal' },
+  { id: 'beneficios', grupo: 'Pessoas', titulo: 'Beneficios sociais', rota: '/beneficios/{v}', campo: 'CPF ou NIS', chave: 'portal' },
+  { id: 'parentes', grupo: 'Pessoas', titulo: 'Parentes', rota: '/parentes/{v}', campo: 'CPF', chave: 'bigdata' },
+  { id: 'enderecos', grupo: 'Pessoas', titulo: 'Enderecos', rota: '/enderecos/{v}', campo: 'CPF', chave: 'bigdata' },
+  { id: 'telefones', grupo: 'Pessoas', titulo: 'Telefones', rota: '/telefones/{v}', campo: 'CPF', chave: 'bigdata' },
+  { id: 'emails', grupo: 'Pessoas', titulo: 'E-mails', rota: '/emails/{v}', campo: 'CPF', chave: 'bigdata' },
+  { id: 'cnpj', grupo: 'Empresas', titulo: 'CNPJ completo', rota: '/cnpj/{v}', campo: 'CNPJ', nota: 'Receita, QSA, CEIS e CNEP' },
+  { id: 'empresas', grupo: 'Empresas', titulo: 'Empresas por nome', rota: '/empresas/{v}', campo: 'razao social', chave: 'bigdata' },
+  { id: 'socios', grupo: 'Empresas', titulo: 'Socios do CNPJ', rota: '/socios/{v}', campo: 'CNPJ' },
+  { id: 'sancoes', grupo: 'Empresas', titulo: 'Sancoes e impedimentos', rota: '/sancoes/{v}', campo: 'CNPJ' },
+  { id: 'email', grupo: 'Contato', titulo: 'E-mail', rota: '/email/{v}', campo: 'e-mail', nota: 'MX, SPF, DMARC, descartavel, Gravatar, GitHub' },
+  { id: 'telefone', grupo: 'Contato', titulo: 'Telefone', rota: '/telefone/{v}', campo: 'DDD + numero' },
+  { id: 'whatsapp', grupo: 'Contato', titulo: 'WhatsApp', rota: '/whatsapp/{v}', campo: 'DDD + numero' },
+  { id: 'cep', grupo: 'Endereco', titulo: 'CEP', rota: '/cep/{v}', campo: 'CEP' },
+  { id: 'ddd', grupo: 'Endereco', titulo: 'DDD', rota: '/ddd/{v}', campo: 'DDD' },
+  { id: 'ibge', grupo: 'Endereco', titulo: 'Municipios da UF', rota: '/ibge/{v}', campo: 'sigla da UF' },
+  { id: 'placa', grupo: 'Veiculos', titulo: 'Placa', rota: '/placa/{v}', campo: 'placa', chave: 'wdapi' },
+  { id: 'fipe', grupo: 'Veiculos', titulo: 'FIPE - marcas', rota: '/fipe', campo: 'sem valor', semValor: true },
+  { id: 'fipe2', grupo: 'Veiculos', titulo: 'FIPE - modelos', rota: '/fipe/{v}', campo: 'codigo da marca' },
+  { id: 'fipe3', grupo: 'Veiculos', titulo: 'FIPE - anos', rota: '/fipe/{v}', campo: 'marca/modelo' },
+  { id: 'fipe4', grupo: 'Veiculos', titulo: 'FIPE - preco', rota: '/fipe/{v}', campo: 'marca/modelo/ano' },
+  { id: 'bancos', grupo: 'Utilidades', titulo: 'Bancos', rota: '/bancos', campo: 'sem valor', semValor: true },
+  { id: 'taxas', grupo: 'Utilidades', titulo: 'Taxas', rota: '/taxas', campo: 'sem valor', semValor: true },
+  { id: 'feriados', grupo: 'Utilidades', titulo: 'Feriados', rota: '/feriados/{v}', campo: 'ano' },
+  { id: 'isbn', grupo: 'Utilidades', titulo: 'ISBN', rota: '/isbn/{v}', campo: 'ISBN' },
+  { id: 'ncm', grupo: 'Utilidades', titulo: 'NCM', rota: '/ncm/{v}', campo: 'descricao' },
+  { id: 'saude', grupo: 'Utilidades', titulo: 'Saude da API', rota: '/saude', campo: 'sem valor', semValor: true }
+];
+
+const CSS = [
+  '*{box-sizing:border-box}',
+  ':root{color-scheme:dark;--bg:#0b0d10;--bg2:#11151a;--bd:#1f262e;--tx:#e6edf3;--mu:#8b98a5;--ac:#3fb950;--ac2:#2ea043}',
+  'body{margin:0;font:14px/1.5 ui-sans-serif,system-ui,sans-serif;background:var(--bg);color:var(--tx);height:100vh;display:flex;overflow:hidden}',
+  'aside{width:270px;flex:0 0 270px;background:var(--bg2);border-right:1px solid var(--bd);display:flex;flex-direction:column}',
+  '.brand{padding:16px 16px 10px;font-weight:700;letter-spacing:.4px}',
+  '.brand small{display:block;font-weight:400;color:var(--mu);font-size:11px;letter-spacing:0}',
+  '.busca{margin:0 12px 10px;padding:8px 10px;background:#0d1116;border:1px solid var(--bd);border-radius:8px;color:var(--tx);font:inherit;outline:none}',
+  '.busca:focus{border-color:var(--ac2)}',
+  'nav{overflow-y:auto;flex:1;padding:0 8px 12px}',
+  'nav h4{margin:14px 8px 6px;font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--mu)}',
+  'nav button{display:flex;width:100%;gap:8px;align-items:center;padding:8px 10px;margin-bottom:2px;background:none;border:0;border-radius:7px;color:var(--tx);font:inherit;text-align:left;cursor:pointer}',
+  'nav button:hover{background:#182028}',
+  'nav button.on{background:#12301d;color:#c9f5d6}',
+  'nav button i{width:6px;height:6px;border-radius:50%;background:#2f3a45;flex:0 0 6px}',
+  'nav button.on i{background:var(--ac)}',
+  'nav button .k{margin-left:auto;font-size:9px;color:var(--ac);border:1px solid #1f4a2c;border-radius:4px;padding:1px 4px}',
+  '.pe{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--bd)}',
+  '.pe button{flex:1;padding:9px;border-radius:8px;border:1px solid var(--bd);background:#151b21;color:var(--tx);font:inherit;cursor:pointer}',
+  '.pe button:hover{border-color:var(--ac2)}',
+  'main{flex:1;display:flex;flex-direction:column;min-width:0}',
+  'header{padding:14px 20px;border-bottom:1px solid var(--bd);display:flex;align-items:center;gap:12px}',
+  'header h1{font-size:16px;margin:0}',
+  'header p{margin:2px 0 0;color:var(--mu);font-size:12px}',
+  '#st{margin-left:auto;font-size:11px;color:var(--mu)}',
+  '.corpo{padding:18px 20px;overflow-y:auto;flex:1}',
+  'form{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}',
+  'form input{flex:1;min-width:200px;padding:11px 12px;border-radius:9px;border:1px solid var(--bd);background:#0d1116;color:var(--tx);font:inherit;outline:none}',
+  'form input:focus{border-color:var(--ac2)}',
+  'form button{padding:11px 18px;border-radius:9px;border:0;background:var(--ac2);color:#04140a;font-weight:700;cursor:pointer}',
+  'form button:disabled{opacity:.5;cursor:progress}',
+  'pre{margin:0;background:#0d1116;border:1px solid var(--bd);border-radius:10px;padding:14px;overflow:auto;font:12.5px/1.6 ui-monospace,monospace;white-space:pre-wrap;word-break:break-word}',
+  '.k{color:#79c0ff}.s{color:#a5d6ff}.n{color:#f2cc60}.b{color:#ff7b72}.nul{color:var(--mu)}',
+  '.barra{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}',
+  '.barra button{font-size:12px;padding:6px 10px;border-radius:7px;border:1px solid var(--bd);background:#151b21;color:var(--tx);cursor:pointer}',
+  '.vazio{color:var(--mu);padding:24px;text-align:center;border:1px dashed var(--bd);border-radius:10px}',
+  'dialog{border:1px solid var(--bd);background:var(--bg2);color:var(--tx);border-radius:14px;padding:0;max-width:560px;width:92vw}',
+  'dialog::backdrop{background:#000a}',
+  '.dh{padding:16px 18px;border-bottom:1px solid var(--bd);display:flex;align-items:center}',
+  '.dh h2{margin:0;font-size:15px}',
+  '.dh button{margin-left:auto;background:none;border:0;color:var(--mu);font-size:20px;cursor:pointer}',
+  '.dc{padding:14px 18px;max-height:60vh;overflow-y:auto}',
+  '.campo{margin-bottom:14px}',
+  '.campo label{display:block;font-size:12px;font-weight:600;margin-bottom:4px}',
+  '.campo small{color:var(--mu);font-size:11px;display:block;margin-bottom:5px}',
+  '.campo input{width:100%;padding:9px;border-radius:8px;border:1px solid var(--bd);background:#0d1116;color:var(--tx);font:12px ui-monospace,monospace}',
+  '.df{padding:12px 18px;border-top:1px solid var(--bd);display:flex;gap:8px;justify-content:flex-end}',
+  '.df button{padding:9px 16px;border-radius:8px;border:1px solid var(--bd);background:#151b21;color:var(--tx);cursor:pointer}',
+  '.df .ok{background:var(--ac2);border:0;color:#04140a;font-weight:700}',
+  '@media(max-width:760px){aside{position:absolute;z-index:5;height:100%;transform:translateX(-100%);transition:.2s}aside.aberto{transform:none}}'
+].join('\n');
+
+const CLIENTE = [
+  'var tools=[],atual=null;',
+  'var nav=document.getElementById("nav"),saida=document.getElementById("saida"),valor=document.getElementById("valor");',
+  'var st=document.getElementById("st");',
+  'function chave(id){return localStorage.getItem("k_"+id)||""}',
+  'function pintar(txt){',
+  '  var esc=txt.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");',
+  '  return esc.replace(/"([^"]+)":/g,"\\"<span class=\\"k\\">$1</span>\\":").replace(/: "([^"]*)"/g,": \\"<span class=\\"s\\">$1</span>\\"").replace(/: (\\d+)/g,": <span class=\\"n\\">$1</span>").replace(/: (true|false)/g,": <span class=\\"b\\">$1</span>").replace(/: (null)/g,": <span class=\\"nul\\">$1</span>");',
+  '}',
+  'function render(){',
+  '  var f=document.getElementById("filtro").value.toLowerCase(),grupos={};',
+  '  tools.forEach(function(t){if(f&&(t.titulo+" "+t.grupo).toLowerCase().indexOf(f)<0)return;(grupos[t.grupo]=grupos[t.grupo]||[]).push(t)});',
+  '  nav.innerHTML="";',
+  '  Object.keys(grupos).forEach(function(g){',
+  '    var h=document.createElement("h4");h.textContent=g;nav.appendChild(h);',
+  '    grupos[g].forEach(function(t){',
+  '      var b=document.createElement("button");',
+  '      b.innerHTML="<i></i><span></span>";',
+  '      b.querySelector("span").textContent=t.titulo;',
+  '      if(t.chave){var k=document.createElement("span");k.className="k";k.textContent=chave(t.chave)?"ok":"chave";b.appendChild(k)}',
+  '      b.onclick=function(){escolher(t);document.getElementById("as").classList.remove("aberto")};',
+  '      if(atual&&atual.id===t.id)b.classList.add("on");',
+  '      nav.appendChild(b);',
+  '    });',
+  '  });',
+  '  if(!nav.children.length){var v=document.createElement("div");v.className="vazio";v.textContent="nada encontrado";nav.appendChild(v)}',
+  '}',
+  'function escolher(t){',
+  '  atual=t;',
+  '  document.getElementById("tit").textContent=t.titulo;',
+  '  document.getElementById("sub").textContent=t.nota||("GET "+t.rota);',
+  '  valor.placeholder=t.campo;',
+  '  valor.disabled=!!t.semValor;',
+  '  document.getElementById("bt").disabled=!!t.semValor;',
+  '  saida.innerHTML="<div class=\\"vazio\\">informe o valor e consulte</div>";',
+  '  render();valor.focus();',
+  '  if(t.semValor)consultar();',
+  '}',
+  'async function consultar(){',
+  '  if(!atual)return;',
+  '  var v=valor.value.trim();',
+  '  if(!atual.semValor&&!v){valor.focus();return}',
+  '  var url=atual.rota.replace("{v}",encodeURIComponent(v));',
+  '  var h={};',
+  '  if(atual.chave&&chave(atual.chave))h["x-chave-"+atual.chave]=chave(atual.chave);',
+  '  document.getElementById("bt").disabled=true;',
+  '  saida.innerHTML="<div class=\\"vazio\\">consultando...</div>";',
+  '  try{',
+  '    var r=await fetch(url,{headers:h});',
+  '    var d=await r.json();',
+  '    var barra=document.createElement("div");barra.className="barra";',
+  '    var copiar=document.createElement("button");copiar.textContent="copiar JSON";',
+  '    copiar.onclick=function(){navigator.clipboard.writeText(JSON.stringify(d,null,2));copiar.textContent="copiado"};',
+  '    barra.appendChild(copiar);',
+  '    if(d.precisa_chave){',
+  '      var av=document.createElement("button");av.textContent="configurar chave";',
+  '      av.onclick=function(){dl.showModal()};',
+  '      barra.appendChild(av);',
+  '    }',
+  '    var pre=document.createElement("pre");',
+  '    pre.innerHTML=pintar(JSON.stringify(d,null,2));',
+  '    saida.innerHTML="";saida.appendChild(barra);saida.appendChild(pre);',
+  '  }catch(e){',
+  '    saida.innerHTML="<div class=\\"vazio\\">falhou: "+e.message+"</div>";',
+  '  }finally{document.getElementById("bt").disabled=!!atual.semValor}',
+  '}',
+  'document.getElementById("form").onsubmit=function(e){e.preventDefault();consultar()};',
+  'document.getElementById("filtro").oninput=render;',
+  'document.getElementById("chaves").onclick=function(){dl.showModal()};',
+  'document.getElementById("fx").onclick=function(){dl.close()};',
+  'document.getElementById("salvar").onclick=function(){',
+  '  document.querySelectorAll("[data-c]").forEach(function(i){if(i.value.trim())localStorage.setItem("k_"+i.dataset.c,i.value.trim());else localStorage.removeItem("k_"+i.dataset.c)});',
+  '  dl.close();render();',
+  '};',
+  'document.getElementById("limpar").onclick=function(){',
+  '  document.querySelectorAll("[data-c]").forEach(function(i){i.value="";localStorage.removeItem("k_"+i.dataset.c)});',
+  '  render();',
+  '};',
+  'async function saude(){',
+  '  try{var r=await fetch("/saude");var d=await r.json();st.textContent="api ok - cache "+d.em_cache}',
+  '  catch(e){st.textContent="api fora"}',
+  '}',
+  'fetch("/menu").then(function(r){return r.json()}).then(function(d){',
+  '  tools=d.ferramentas;',
+  '  d.provedores.forEach(function(p){',
+  '    var div=document.createElement("div");div.className="campo";',
+  '    div.innerHTML="<label></label><small></small><input data-c=\\"\\" type=\\"password\\" placeholder=\\"cole a chave\\">";',
+  '    div.querySelector("label").textContent=p.nome;',
+  '    div.querySelector("small").textContent=(p.nota||"")+" - "+p.site;',
+  '    var i=div.querySelector("input");i.dataset.c=p.id;i.value=chave(p.id);',
+  '    document.getElementById("campos").appendChild(div);',
+  '  });',
+  '  render();saude();setInterval(saude,30000);',
+  '});'
+].join('\n');
+
+const HTML = [
+  '<!doctype html>',
+  '<html lang="pt-BR"><head><meta charset="utf-8">',
+  '<meta name="viewport" content="width=device-width,initial-scale=1">',
+  '<title>painel de consultas</title>',
+  '<link rel="icon" href="/icon.svg" type="image/svg+xml">',
+  '<style>',
+  CSS,
+  '</style></head><body>',
+  '<aside id="as">',
+  '  <div class="brand">painel de consultas<small>fontes publicas + provedores com chave</small></div>',
+  '  <input class="busca" id="filtro" placeholder="filtrar ferramenta">',
+  '  <nav id="nav"></nav>',
+  '  <div class="pe"><button id="chaves">Chaves de API</button></div>',
+  '</aside>',
+  '<main>',
+  '  <header><div><h1 id="tit">Escolha uma ferramenta</h1><p id="sub"></p></div><span id="st">verificando...</span></header>',
+  '  <div class="corpo">',
+  '    <form id="form"><input id="valor" placeholder="valor" autocomplete="off"><button id="bt">Consultar</button></form>',
+  '    <div id="saida"><div class="vazio">selecione algo no menu a esquerda</div></div>',
+  '  </div>',
+  '</main>',
+  '<dialog id="dl">',
+  '  <div class="dh"><h2>Chaves de API</h2><button id="fx">x</button></div>',
+  '  <div class="dc" id="campos"></div>',
+  '  <div class="df"><button id="limpar">limpar tudo</button><button class="ok" id="salvar">salvar</button></div>',
+  '</dialog>',
+  '<script>',
+  CLIENTE,
+  '</script></body></html>'
+].join('\n');
+
+const MANIFEST = { name: 'painel de consultas', short_name: 'painel', start_url: '/', display: 'standalone', background_color: '#0b0d10', theme_color: '#0b0d10', icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }] };
+const ICONE = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0b0d10"/><circle cx="28" cy="28" r="13" fill="none" stroke="#3fb950" stroke-width="5"/><path d="M38 38l14 14" stroke="#3fb950" stroke-width="6" stroke-linecap="round"/></svg>';
+const SW = "const C='painel-v2';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/icon.svg','/menu'])).then(()=>self.skipWaiting()))});self.addEventListener('activate',e=>{e.waitUntil(self.clients.claim())});self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(u.origin!==location.origin||e.request.method!=='GET'||u.pathname==='/sw.js')return;e.respondWith(fetch(e.request).catch(()=>caches.match(e.request)))});";
+
+export default {
+  async fetch(req, env) {
+    env = env || {};
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+
+    const partes = new URL(req.url).pathname.split('/').filter(Boolean);
+    const tipo = partes[0];
+
+    if (!tipo) return new Response(HTML, { headers: { 'content-type': 'text/html; charset=utf-8', ...CORS } });
+    if (tipo === 'menu') return json({ ferramentas: TOOLS, provedores: Object.keys(PROVEDORES).map(id => ({ id, nome: PROVEDORES[id].nome, site: PROVEDORES[id].site, nota: PROVEDORES[id].nota })) });
+    if (tipo === 'manifest.webmanifest') return new Response(JSON.stringify(MANIFEST), { headers: { 'content-type': 'application/manifest+json', ...CORS } });
+    if (tipo === 'icon.svg') return new Response(ICONE, { headers: { 'content-type': 'image/svg+xml', ...CORS } });
+    if (tipo === 'sw.js') return new Response(SW, { headers: { 'content-type': 'text/javascript', ...CORS } });
+
+    if (tipo === 'saude') {
+      const mortas = [...falhas.entries()].filter(([, f]) => f.n >= 3 && Date.now() < f.ate).map(([h]) => h);
+      return json({ ok: true, versao: 6, castigadas: mortas, em_cache: cache.size, descarte: descarteCache.set.size, chaves: Object.keys(PROVEDORES).filter(id => chave(req, id)) });
+    }
+
+    if (tipo === 'fipe') {
+      const r = await fipe(partes.slice(1));
+      return json(r, r.ok ? 200 : 502);
+    }
+
+    const bruto = decodeURIComponent(partes[1] || '').trim();
+
+    if (tipo === 'cpf') {
+      const cpf = soNumeros(bruto);
+      if (cpf.length !== 11) return json({ erro: 'CPF precisa ter 11 digitos' }, 400);
+      const r = await analisaCpf(cpf, req);
+      return json(r, r.ok ? 200 : 422);
+    }
+
+    if (tipo === 'pessoa' || tipo === 'nome') {
+      if (!bruto) return json({ erro: 'manda o nome completo ou o CPF' }, 400);
+      if (/^[\d.\-\s]+$/.test(bruto) && soNumeros(bruto).length === 11) {
+        const r = await analisaCpf(soNumeros(bruto), req);
+        return json(r, r.ok ? 200 : 422);
+      }
+      if (bruto.length < 5) return json({ erro: 'use nome e sobrenome' }, 400);
+      return json(await analisaNome(bruto, req));
+    }
+
+    if (tipo === 'parentes' || tipo === 'enderecos' || tipo === 'telefones' || tipo === 'emails') {
+      const cpf = soNumeros(bruto);
+      if (cpf.length !== 11) return json({ erro: 'CPF precisa ter 11 digitos' }, 400);
+      const k = chave(req, 'bigdata');
+      if (!k) return json(semChave('bigdata'), 402);
+      const r = await bigdataPessoa(cpf, k);
+      if (!r.ok) return json(r, 502);
+      const p = r.dados || {};
+      const mapa = {
+        parentes: (p.Relatives || []).map(x => ({ nome: x.Name, relacao: x.Relationship })),
+        enderecos: (p.Addresses || []).map(a => [a.Street, a.Number, a.District, a.City, a.State, a.ZipCode].filter(Boolean).join(', ')),
+        telefones: (p.Phones || []).map(t => (t.DDD ? '(' + t.DDD + ') ' : '') + t.Number),
+        emails: (p.Emails || []).map(e => e.Email)
+      };
+      return json({ ok: true, dados: mapa[tipo], bruto: p });
+    }
+
+    if (tipo === 'servidor') {
+      const k = chave(req, 'portal');
+      if (!k) return json(semChave('portal'), 402);
+      return json(await portal('/servidores', k, 'nome=' + encodeURIComponent(bruto)));
+    }
+
+    if (tipo === 'beneficios') {
+      const k = chave(req, 'portal');
+      if (!k) return json(semChave('portal'), 402);
+      const doc = soNumeros(bruto);
+      return json(await portal('/beneficiario-sociais', k, doc.length === 11 ? 'cpf=' + doc : 'nis=' + doc));
+    }
+
+    if (tipo === 'empresas') {
+      const k = chave(req, 'bigdata');
+      if (!k) return json(semChave('bigdata'), 402);
+      const r = await tenta(BIGDATA + '/empresas', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accesstoken: k },
+        body: JSON.stringify({ q: 'nome(' + bruto.toUpperCase() + ')', limit: 20 })
+      });
+      if (!r) return json({ ok: false, dados: { erro: 'sem conexao' } }, 502);
+      if (!r.ok) return json({ ok: false, dados: { erro: amiga(r.status) } }, 502);
+      return json({ ok: true, dados: await r.json().catch(() => null) });
+    }
+
+    if (tipo === 'socios' || tipo === 'sancoes') {
+      const cnpj = soNumeros(bruto);
+      if (!validaCnpj(cnpj)) return json({ erro: 'CNPJ invalido' }, 400);
+      const r = await buscar('cnpj', cnpj);
+      if (!r.ok) return json(r, 502);
+      const d = r.dados;
+      if (tipo === 'socios') return json({ ok: true, dados: d.QSA || d.qsa || d.socios || [], fonte: r.fonte });
+      return json({ ok: true, dados: { ceis: d.ceis || null, cnep: d.cnep || null, cepim: d.cepim || null, sancoes: d.sancoes || null }, fonte: r.fonte });
+    }
+
+    if (tipo === 'email') {
+      if (!bruto) return json({ erro: 'faltou o e-mail' }, 400);
+      const r = await analisaEmail(bruto);
+      return json(r, r.ok ? 200 : 422);
+    }
+
+    if (tipo === 'telefone' || tipo === 'whatsapp') {
+      const num = soNumeros(bruto);
+      if (num.length !== 10 && num.length !== 11) return json({ erro: 'use DDD + numero' }, 400);
+      if (num.length === 11 && num[2] !== '9') return json({ erro: 'celular tem 9 apos o DDD' }, 400);
+      const r = await analisaTelefone(num);
+      return json(r, r.ok ? 200 : 422);
+    }
+
+    if (tipo === 'placa') {
+      const r = await analisaPlaca(bruto, req);
+      return json(r, r.ok ? 200 : r.precisa_chave ? 402 : 422);
+    }
+
+    if (tipo === 'cep') {
+      const cep = soNumeros(bruto);
+      if (cep.length !== 8) return json({ erro: 'CEP precisa ter 8 digitos' }, 400);
+      const r = await analisaCep(cep);
+      return json(r, r.ok ? 200 : 502);
+    }
+
+    if (!FONTES[tipo]) return json({ erro: 'comando "' + tipo + '" nao existe', disponiveis: TOOLS.map(t => t.id) }, 404);
+
+    let valor = bruto;
+    if (tipo === 'isbn') valor = valor.replace(/[^0-9Xx]/g, '').toUpperCase();
+    else if (soDigitos.includes(tipo)) valor = soNumeros(valor);
+
+    if (!semValor.includes(tipo) && !valor) return json({ erro: 'faltou o valor' }, 400);
+    if (tipo === 'cnpj' && !validaCnpj(valor)) return json({ erro: 'CNPJ invalido, confira os digitos' }, 400);
+    if (tipo === 'ddd' && valor.length !== 2) return json({ erro: 'DDD precisa ter 2 digitos' }, 400);
+    if (tipo === 'feriados' && valor.length !== 4) return json({ erro: 'ano precisa ter 4 digitos' }, 400);
+    if (tipo === 'isbn' && valor.length !== 10 && valor.length !== 13) return json({ erro: 'ISBN precisa ter 10 ou 13 caracteres' }, 400);
+
+    const r = await buscar(tipo, valor);
+    return json(r, r.ok ? 200 : 502);
+  }
+};
