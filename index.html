@@ -4,6 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d0f12">
 <link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-512.png">
 <title>Painel</title>
 <style>
   :root{--bg:#0d0f12;--card:#141a22;--bd:#252e3a;--tx:#dbe3ec;--mu:#6d7a8b;--ac:#3d9bff}
@@ -29,163 +30,280 @@
   .ttl{font-size:9px;letter-spacing:.2em;color:var(--mu);margin:14px 0 6px;text-transform:uppercase}
   .vazio{color:var(--mu);font-size:11px}
   .erro{background:#2a1618;border:1px solid #5c2a2f;color:#ffb0b0;font-size:11px;padding:11px;border-radius:9px;word-break:break-word}
+  .erro small{display:block;color:#c98f8f;margin-top:6px;font-size:10px}
   .hist{font-size:11px;color:#93a2b5;padding:6px 0;border-bottom:1px solid #1b222c;cursor:pointer}
+  #fipe{display:none;margin-bottom:10px}
+  #fipe select{width:100%;background:#0a0d11;border:1px solid var(--bd);color:#fff;padding:12px;border-radius:9px;font:inherit;margin-bottom:7px;outline:none}
+  #fipe select:disabled{opacity:.4}
+  #fipe button{width:100%;padding:12px;background:var(--ac);border:0;border-radius:9px;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+  #fipe button:disabled{opacity:.4}
 </style>
 
 <h1>PAINEL <span id="st">?</span></h1>
 
-<div class="box">
+<div class="box" id="boxValor">
   <input id="v" placeholder="valor" autocomplete="off" spellcheck="false" enterkeyhint="search">
-  <button onclick="ir()">→</button>
+  <button onclick="ir()">&#8594;</button>
 </div>
+
+<div id="fipe">
+  <select id="fMarca"><option value="">marca</option></select>
+  <select id="fModelo" disabled><option value="">modelo</option></select>
+  <select id="fAno" disabled><option value="">ano</option></select>
+  <button onclick="verPreco()" id="fBtn" disabled>Ver preco</button>
+</div>
+
 <div class="chips" id="chips"></div>
 <div id="saida"><p class="vazio">escolha um comando</p></div>
 <div class="ttl">histórico</div>
 <div id="hist"></div>
 
 <script>
-const CMDS = [
-  ['cnpj','CNPJ'],['cep','CEP'],['ddd','DDD'],['isbn','ISBN'],['ncm','NCM'],
-  ['ibge','IBGE'],['feriados','Feriados'],['fipe','FIPE'],['bancos','Bancos'],['taxas','Taxas']
+var CMDS = [
+  ["cnpj","CNPJ"],["cep","CEP"],["ddd","DDD"],["isbn","ISBN"],["ncm","NCM"],
+  ["ibge","IBGE"],["feriados","Feriados"],["fipe","FIPE"],["bancos","Bancos"],["taxas","Taxas"]
 ];
-const SEM = ['bancos','taxas'];
-const ROTULO = {
-  razao_social:'Razão social', nome_fantasia:'Fantasia', cnae_fiscal_descricao:'CNAE',
-  descricao_situacao_cadastral:'Situação', data_inicio_atividade:'Abertura',
-  capital_social:'Capital', logradouro:'Logradouro', numero:'Número', bairro:'Bairro',
-  municipio:'Cidade', uf:'UF', cep:'CEP', ddd:'DDD', state:'Estado', city:'Cidade',
-  service:'Serviço', localidade:'Cidade', complemento:'Complemento', nome:'Nome',
-  qsa:'Sócios', porte:'Porte', natureza_juridica:'Natureza'
+var SEM = ["bancos","taxas"];
+var R = {
+  razao_social:"Razao social", nome_fantasia:"Fantasia", cnae_fiscal_descricao:"CNAE",
+  descricao_situacao_cadastral:"Situacao", data_inicio_atividade:"Abertura",
+  capital_social:"Capital", logradouro:"Logradouro", numero:"Numero", bairro:"Bairro",
+  municipio:"Cidade", uf:"UF", cep:"CEP", ddd:"DDD", state:"Estado", city:"Cidade",
+  service:"Servico", localidade:"Cidade", complemento:"Complemento", nome:"Nome",
+  qsa:"Socios", porte:"Porte", natureza_juridica:"Natureza", Valor:"Preco",
+  Marca:"Marca", Modelo:"Modelo", AnoModelo:"Ano", Combustivel:"Combustivel",
+  CodigoFipe:"Codigo FIPE", MesReferencia:"Referencia", codigo:"Codigo"
 };
 
-let API = (localStorage.getItem('api') || '').replace(/\/+$/, '');
-let tipo = 'cnpj';
+var API = (localStorage.getItem("api") || "").replace(/\/+$/, "");
+var tipo = "cnpj";
+var el = function(i){ return document.getElementById(i); };
 
-const $ = id => document.getElementById(id);
-
-function setStatus(texto, ok) {
-  $('st').textContent = texto;
-  $('st').className = ok ? 'on' : '';
+function setStatus(t, ok){
+  el("st").textContent = t;
+  el("st").className = ok ? "on" : "";
 }
 
-async function testar() {
-  if (!API) return setStatus('sem url', false);
+async function testar(){
+  if (!API) return setStatus("sem url", false);
   try {
-    const r = await fetch(API);
-    setStatus(r.ok ? 'online' : 'erro ' + r.status, r.ok);
-  } catch {
-    setStatus('offline', false);
+    var r = await fetch(API + "/saude");
+    setStatus(r.ok ? "online" : "erro " + r.status, r.ok);
+  } catch (e) {
+    setStatus("offline", false);
   }
 }
 
-function salvar() {
-  const bruto = prompt('URL do Worker:', API);
-  if (!bruto) return;
-  API = bruto.trim().replace(/\/+$/, '').replace(/^http:/, 'https:');
-  localStorage.setItem('api', API);
+function salvar(){
+  var b = prompt("URL do Worker:", API);
+  if (!b) return;
+  API = b.trim().replace(/\/+$/, "").replace(/^http:/, "https:");
+  localStorage.setItem("api", API);
   testar();
 }
 
-CMDS.forEach(([id, label]) => {
-  const b = document.createElement('button');
-  b.textContent = label;
-  b.onclick = () => {
-    tipo = id;
-    document.querySelectorAll('.chips button').forEach(x => x.classList.remove('on'));
-    b.classList.add('on');
-    $('v').placeholder = SEM.includes(id) ? 'não precisa de valor' : 'valor';
-    $('v').focus();
+CMDS.forEach(function(c){
+  var b = document.createElement("button");
+  b.textContent = c[1];
+  b.onclick = function(){
+    tipo = c[0];
+    var todos = document.querySelectorAll(".chips button");
+    for (var k = 0; k < todos.length; k++) todos[k].classList.remove("on");
+    b.classList.add("on");
+    var ehFipe = c[0] === "fipe";
+    el("fipe").style.display = ehFipe ? "block" : "none";
+    el("boxValor").style.display = ehFipe ? "none" : "flex";
+    el("v").placeholder = SEM.indexOf(c[0]) >= 0 ? "nao precisa de valor" : "valor";
+    if (ehFipe) carregarMarcas(); else el("v").focus();
   };
-  if (id === tipo) b.classList.add('on');
-  $('chips').appendChild(b);
+  if (c[0] === tipo) b.classList.add("on");
+  el("chips").appendChild(b);
 });
 
-function linha(k, v) {
-  const d = document.createElement('div');
-  d.className = 'kv';
-  d.innerHTML = '<b></b><span></span>';
-  d.querySelector('b').textContent = ROTULO[k] || k;
-  const s = d.querySelector('span');
-  s.textContent = Array.isArray(v) ? v.map(x => x.nome_socio || x).join(', ') : String(v);
-  const i = document.createElement('i');
-  i.textContent = '⧉';
-  i.onclick = () => {
+function linha(k, v){
+  var d = document.createElement("div");
+  d.className = "kv";
+  var b = document.createElement("b");
+  b.textContent = R[k] || k;
+  var s = document.createElement("span");
+  s.textContent = Array.isArray(v)
+    ? v.map(function(x){ return x.nome_socio || x; }).join(", ")
+    : String(v);
+  var i = document.createElement("i");
+  i.textContent = "\u29C9";
+  i.onclick = function(){
     navigator.clipboard.writeText(s.textContent);
-    i.textContent = '✓';
-    setTimeout(() => i.textContent = '⧉', 800);
+    i.textContent = "\u2713";
+    setTimeout(function(){ i.textContent = "\u29C9"; }, 800);
   };
   s.appendChild(i);
+  d.appendChild(b);
+  d.appendChild(s);
   return d;
 }
 
-function historico(valor) {
-  const h = JSON.parse(localStorage.getItem('h') || '[]');
-  h.unshift({ tipo, valor });
-  localStorage.setItem('h', JSON.stringify(h.slice(0, 8)));
+function historico(v){
+  var h = JSON.parse(localStorage.getItem("h") || "[]");
+  h.unshift({ t: tipo, v: v });
+  localStorage.setItem("h", JSON.stringify(h.slice(0, 8)));
   desenharHist();
 }
 
-function desenharHist() {
-  const h = JSON.parse(localStorage.getItem('h') || '[]');
-  $('hist').innerHTML = h.length ? '' : '<p class="vazio">vazio</p>';
-  h.forEach(x => {
-    const d = document.createElement('div');
-    d.className = 'hist';
-    d.textContent = `${x.tipo} · ${x.valor}`;
-    d.onclick = () => {
-      tipo = x.tipo;
-      $('v').value = x.valor;
+function desenharHist(){
+  var h = JSON.parse(localStorage.getItem("h") || "[]");
+  el("hist").innerHTML = h.length ? "" : '<p class="vazio">vazio</p>';
+  h.forEach(function(x){
+    var d = document.createElement("div");
+    d.className = "hist";
+    d.textContent = x.t + " \u00B7 " + x.v;
+    d.onclick = function(){
+      tipo = x.t;
+      el("v").value = x.v;
+      el("fipe").style.display = "none";
+      el("boxValor").style.display = "flex";
       ir();
     };
-    $('hist').appendChild(d);
+    el("hist").appendChild(d);
   });
 }
 
-async function ir() {
-  const valor = $('v').value.trim();
-  const out = $('saida');
+function erro(onde, titulo, detalhe){
+  onde.innerHTML = '<div class="erro">' + titulo + (detalhe ? "<small>" + detalhe + "</small>" : "") + "</div>";
+}
 
-  if (!API) {
-    out.innerHTML = '<div class="erro">Sem URL configurada. Toque no <b>?</b> no topo e cole a URL do seu Worker.</div>';
-    return;
-  }
-  if (!SEM.includes(tipo) && !valor) {
-    out.innerHTML = '<div class="erro">Digite um valor.</div>';
-    return;
-  }
+async function ir(){
+  var v = el("v").value.trim();
+  var out = el("saida");
 
-  historico(valor);
+  if (!API){ erro(out, "Sem URL configurada.", "Toque no ? no topo e cole a URL do seu Worker."); return; }
+  if (SEM.indexOf(tipo) < 0 && !v){ erro(out, "Digite um valor."); return; }
+
+  historico(v);
   out.innerHTML = '<p class="vazio">consultando...</p>';
 
   try {
-    const r = await fetch(`${API}/${tipo}/${encodeURIComponent(valor)}`);
-    const j = await r.json();
+    var r = await fetch(API + "/" + tipo + "/" + encodeURIComponent(v));
+    var j = await r.json();
 
-    if (!r.ok) {
-      out.innerHTML = `<div class="erro"><b>${j.erro || 'erro ' + r.status}</b>${j.detalhe ? '<br>' + j.detalhe : ''}</div>`;
+    if (!j.ok){
+      erro(out, j.erro || ("erro " + r.status), (j.tentativas || []).join(" \u2022 "));
       return;
     }
 
-    const c = document.createElement('div');
-    c.className = 'card';
-    Object.entries(j.dados).forEach(([k, v]) => {
-      if (v === null || v === '' || (typeof v === 'object' && !Array.isArray(v))) return;
-      c.appendChild(linha(k, v));
+    var c = document.createElement("div");
+    c.className = "card";
+    Object.keys(j.dados).forEach(function(k){
+      var val = j.dados[k];
+      if (val === null || val === "" || (typeof val === "object" && !Array.isArray(val))) return;
+      c.appendChild(linha(k, val));
     });
-
-    out.innerHTML = '';
+    out.innerHTML = "";
     out.appendChild(c);
-    if (j.cache) out.insertAdjacentHTML('beforeend', '<p class="vazio">veio do cache</p>');
+    if (j.cache) out.insertAdjacentHTML("beforeend", '<p class="vazio">veio do cache</p>');
   } catch (e) {
-    out.innerHTML = `<div class="erro">Falhou: ${e.message}<br>Confira a URL do Worker e se ele está publicado.</div>`;
+    erro(out, "Falhou: " + e.message, "Confira a URL do Worker e se ele esta publicado.");
   }
 }
 
-$('st').onclick = salvar;
-$('v').addEventListener('keydown', e => e.key === 'Enter' && ir());
+function encher(sel, itens, rotulo){
+  sel.innerHTML = '<option value="">' + rotulo + '</option>';
+  (itens || []).forEach(function(x){
+    var o = document.createElement("option");
+    o.value = x.codigo;
+    o.textContent = x.nome;
+    sel.appendChild(o);
+  });
+  sel.disabled = false;
+}
+
+async function carregarMarcas(){
+  el("fMarca").innerHTML = '<option value="">carregando...</option>';
+  el("fModelo").innerHTML = '<option value="">modelo</option>';
+  el("fModelo").disabled = true;
+  el("fAno").innerHTML = '<option value="">ano</option>';
+  el("fAno").disabled = true;
+  el("fBtn").disabled = true;
+  try {
+    var r = await fetch(API + "/fipe");
+    var j = await r.json();
+    if (!j.ok){ el("fMarca").innerHTML = '<option value="">falhou, tente de novo</option>'; return; }
+    encher(el("fMarca"), j.dados, "marca");
+  } catch (e) {
+    el("fMarca").innerHTML = '<option value="">sem conexao</option>';
+  }
+}
+
+el("fMarca").onchange = async function(){
+  var m = this.value;
+  el("fModelo").innerHTML = '<option value="">modelo</option>';
+  el("fModelo").disabled = true;
+  el("fAno").innerHTML = '<option value="">ano</option>';
+  el("fAno").disabled = true;
+  el("fBtn").disabled = true;
+  if (!m) return;
+  el("fModelo").innerHTML = '<option value="">carregando...</option>';
+  try {
+    var r = await fetch(API + "/fipe/" + m);
+    var j = await r.json();
+    if (j.ok) encher(el("fModelo"), j.dados.modelos, "modelo");
+    else el("fModelo").innerHTML = '<option value="">falhou</option>';
+  } catch (e) {
+    el("fModelo").innerHTML = '<option value="">sem conexao</option>';
+  }
+};
+
+el("fModelo").onchange = async function(){
+  var m = el("fMarca").value;
+  var mo = this.value;
+  el("fAno").innerHTML = '<option value="">ano</option>';
+  el("fAno").disabled = true;
+  el("fBtn").disabled = true;
+  if (!mo) return;
+  el("fAno").innerHTML = '<option value="">carregando...</option>';
+  try {
+    var r = await fetch(API + "/fipe/" + m + "/" + mo);
+    var j = await r.json();
+    if (j.ok) encher(el("fAno"), j.dados, "ano");
+    else el("fAno").innerHTML = '<option value="">falhou</option>';
+  } catch (e) {
+    el("fAno").innerHTML = '<option value="">sem conexao</option>';
+  }
+};
+
+el("fAno").onchange = function(){
+  el("fBtn").disabled = !this.value;
+};
+
+async function verPreco(){
+  var m = el("fMarca").value;
+  var mo = el("fModelo").value;
+  var a = el("fAno").value;
+  var out = el("saida");
+  if (!m || !mo || !a){ erro(out, "Escolha marca, modelo e ano."); return; }
+  out.innerHTML = '<p class="vazio">consultando...</p>';
+  try {
+    var r = await fetch(API + "/fipe/" + m + "/" + mo + "/" + a);
+    var j = await r.json();
+    if (!j.ok){ erro(out, j.erro || "falhou", (j.tentativas || []).join(" \u2022 ")); return; }
+    var c = document.createElement("div");
+    c.className = "card";
+    Object.keys(j.dados).forEach(function(k){
+      var val = j.dados[k];
+      if (val === null || val === "" || typeof val === "object") return;
+      c.appendChild(linha(k, val));
+    });
+    out.innerHTML = "";
+    out.appendChild(c);
+  } catch (e) {
+    erro(out, "Falhou: " + e.message);
+  }
+}
+
+el("st").onclick = salvar;
+el("v").addEventListener("keydown", function(e){ if (e.key === "Enter") ir(); });
 
 testar();
 desenharHist();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 </script>
 </html>
